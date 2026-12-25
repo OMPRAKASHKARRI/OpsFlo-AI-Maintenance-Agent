@@ -1,0 +1,14 @@
+{
+  "note": "MOCKED model output, produced offline. Not a live Groq response.",
+  "request": {
+    "query": "Calculate downtime cost for 5 hours"
+  },
+  "status_code": 200,
+  "response": {
+    "status": "clarification_needed",
+    "selected_tool": null,
+    "arguments": null,
+    "result": null,
+    "message": "What is the cost per hour?"
+  }
+}

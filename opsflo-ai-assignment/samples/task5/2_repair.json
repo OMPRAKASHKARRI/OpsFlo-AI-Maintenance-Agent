@@ -1,0 +1,19 @@
+{
+  "note": "MOCKED model output, produced offline. Not a live Groq response.",
+  "request": {
+    "query": "Estimate repair cost: parts 5000, labor 3000"
+  },
+  "status_code": 200,
+  "response": {
+    "status": "success",
+    "selected_tool": "estimate_repair_cost",
+    "arguments": {
+      "parts_cost": 5000,
+      "labor_cost": 3000
+    },
+    "result": {
+      "total_cost": 8000
+    },
+    "message": "The total repair cost is 8000."
+  }
+}

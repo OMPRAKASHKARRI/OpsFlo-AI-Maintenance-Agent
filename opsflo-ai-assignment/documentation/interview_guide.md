@@ -1,0 +1,12 @@
+# Interview notes
+- **Why strict schema and Pydantic too?** The API constraint is external; my app must verify it.
+- **Why is Unknown not an error fallback?** It is a real classification. Failures store nothing.
+- **How is a tool chosen?** By the model, from descriptions and schemas. No keyword routing.
+- **What stops arbitrary execution?** A fixed registry dictionary; no eval or exec.
+- **Why does bool fail validation?** Pydantic strict mode does not coerce it to a number.
+- **Why reject NaN?** `json.loads` accepts it, so the model needs `allow_inf_nan=False`.
+- **Why Decimal?** Avoids binary float errors such as 0.1 + 0.2.
+- **Can the model change the total?** `result` comes from Python; the message is checked.
+- **Why inject the LLM client?** Tests run offline and deterministically.
+- **Why rollback?** A failed commit must not leave the session half-written.
+- **Weakest points?** No auth, SQLite, limited summary grounding, unmeasured accuracy.

@@ -1,0 +1,14 @@
+{
+  "note": "MOCKED model output, produced offline. Not a live Groq response.",
+  "request": {
+    "query": "What is the capital of France?"
+  },
+  "status_code": 200,
+  "response": {
+    "status": "no_tool",
+    "selected_tool": null,
+    "arguments": null,
+    "result": null,
+    "message": "I can help with downtime, repair costs and report summaries."
+  }
+}

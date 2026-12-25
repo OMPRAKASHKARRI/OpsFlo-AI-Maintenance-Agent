@@ -1,0 +1,18 @@
+{
+  "note": "MOCKED model output, produced offline. Not a live Groq response.",
+  "request": {
+    "query": "Summarize: Replaced a worn belt and tested the conveyor."
+  },
+  "status_code": 200,
+  "response": {
+    "status": "success",
+    "selected_tool": "generate_summary",
+    "arguments": {
+      "report_text": "Replaced a worn belt and tested the conveyor."
+    },
+    "result": {
+      "summary": "A worn belt was replaced and the conveyor tested."
+    },
+    "message": "A worn belt was replaced and the conveyor tested."
+  }
+}

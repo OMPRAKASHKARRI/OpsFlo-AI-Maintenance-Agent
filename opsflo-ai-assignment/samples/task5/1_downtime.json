@@ -1,0 +1,19 @@
+{
+  "note": "MOCKED model output, produced offline. Not a live Groq response.",
+  "request": {
+    "query": "Calculate downtime cost for 5 hours at 2000 per hour"
+  },
+  "status_code": 200,
+  "response": {
+    "status": "success",
+    "selected_tool": "calculate_downtime",
+    "arguments": {
+      "hours": 5,
+      "cost_per_hour": 2000
+    },
+    "result": {
+      "total_cost": 10000
+    },
+    "message": "The total downtime cost is 10000."
+  }
+}

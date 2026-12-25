@@ -1,0 +1,20 @@
+{
+  "note": "MOCKED model output, produced offline. Not a live Groq response.",
+  "request": {
+    "query": "Downtime for -5 hours at 2000"
+  },
+  "status_code": 422,
+  "response": {
+    "status": "error",
+    "error": {
+      "code": "invalid_tool_arguments",
+      "message": "Tool arguments failed validation.",
+      "details": [
+        {
+          "field": "hours",
+          "issue": "Input should be greater than or equal to 0"
+        }
+      ]
+    }
+  }
+}

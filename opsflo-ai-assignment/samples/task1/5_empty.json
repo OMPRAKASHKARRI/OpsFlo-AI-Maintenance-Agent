@@ -1,0 +1,20 @@
+{
+  "note": "MOCKED model output, produced offline. Not a live Groq response.",
+  "request": {
+    "complaint": ""
+  },
+  "status_code": 422,
+  "response": {
+    "status": "error",
+    "error": {
+      "code": "validation_error",
+      "message": "Request validation failed.",
+      "details": [
+        {
+          "field": "body.complaint",
+          "issue": "String should have at least 1 character"
+        }
+      ]
+    }
+  }
+}

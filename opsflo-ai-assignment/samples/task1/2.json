@@ -1,0 +1,15 @@
+{
+  "note": "MOCKED model output, produced offline. Not a live Groq response.",
+  "request": {
+    "complaint": "Conveyor belt is making noise."
+  },
+  "status_code": 201,
+  "response": {
+    "id": 2,
+    "complaint": "Conveyor belt is making noise.",
+    "category": "Mechanical",
+    "priority": "Medium",
+    "reason": "Abnormal belt noise suggests a mechanical issue.",
+    "created_at": "2026-12-24T09:17:21.462956Z"
+  }
+}
