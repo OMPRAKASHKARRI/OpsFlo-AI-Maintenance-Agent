@@ -5,8 +5,10 @@ classifies or selects tools.
 
 Recorded result (Python 3.12, Linux): 73 passed, 10 live tests skipped.
 
-Live tests (`tests/test_live_groq.py`) have **not been run**. Run them with your key and
-record the outcome here.
+On 25 December 2026, the Windows run with Python 3.11.9 passed all 73 offline tests
+and all 10 live Groq tests in separate runs. The live suite covered four complaint
+categories, three tool selections and three edge cases (negative hours, missing
+hourly cost and an unrelated question). The live run took 56.06 seconds.
 
 Known warning: Starlette deprecates `httpx` for its test client. Tests are unaffected.
 

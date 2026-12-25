@@ -8,6 +8,7 @@ Stack: Python 3.11, FastAPI, Groq SDK (only LLM provider), SQLite, SQLAlchemy 2,
 ## Setup (Windows PowerShell)
 
 ```powershell
+Set-Location .\opsflo-ai-assignment
 py -3.11 -m venv .venv
 Set-ExecutionPolicy -Scope Process RemoteSigned
 .\.venv\Scripts\Activate.ps1
