@@ -41,14 +41,25 @@ def test_live_classification(live, text, category):
     ("Calculate downtime cost for 5 hours at 2000 per hour", "calculate_downtime"),
     ("Repair estimate: parts 5000, labor 3000", "estimate_repair_cost"),
     ("Summarize this report: Replaced a worn belt and tested the conveyor.", "generate_summary"),
-    ("What is the capital of France?", None),
-    ("Calculate downtime cost for 5 hours", None),
 ])
 def test_live_tool_selection(live, query, tool):
     response = live.post("/api/v1/tools/execute", json={"query": query})
     assert response.status_code == 200, response.text
     body = response.json()
-    if tool:
-        assert body["status"] == "success" and body["selected_tool"] == tool
+    assert body["status"] == "success" and body["selected_tool"] == tool
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("What is the capital of France?", "no_tool"),
+    ("Calculate downtime cost for 5 hours.", "clarification_needed"),
+    ("Calculate downtime cost for -5 hours at 2000 per hour.", "invalid_arguments"),
+])
+def test_live_edge_cases(live, query, expected):
+    response = live.post("/api/v1/tools/execute", json={"query": query})
+    body = response.json()
+    if expected == "invalid_arguments":
+        assert response.status_code == 422, response.text
+        assert body["error"]["code"] == "invalid_tool_arguments"
     else:
-        assert body["result"] is None
+        assert response.status_code == 200, response.text
+        assert body["status"] == expected and body["result"] is None

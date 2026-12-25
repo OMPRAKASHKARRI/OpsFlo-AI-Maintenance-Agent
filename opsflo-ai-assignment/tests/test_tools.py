@@ -146,3 +146,42 @@ def test_audit_log_is_written_and_redacted(client, llm, settings):
     assert entry["status"] == "error" and entry["validation_errors"]
     assert entry["request_id"] and entry["duration_ms"] >= 0
     assert "gsk_secret123" not in text and "a@b.com" not in text
+
+
+@pytest.mark.parametrize("query,rate,status", [
+    ("Downtime -5 hours at 2000 per hour", 2000, 422),
+    ("Downtime −5 hours at 2000 per hour", 2000, 422),
+    ("Downtime 5 hours", 5, 200),
+])
+def test_sign_or_reused_number(client, llm, query, rate, status):
+    response = run(client, llm, call("calculate_downtime", {"hours": 5, "cost_per_hour": rate}),
+                   query=query)
+    assert response.status_code == status and len(llm.calls) == 1
+    if status == 200:
+        assert response.json()["status"] == "clarification_needed"
+
+
+def test_wrong_sign_in_message(client, llm):
+    body = run(client, llm, call("calculate_downtime", {"hours": 5, "cost_per_hour": 2000}),
+               reply("The total downtime cost is -10000.")).json()
+    assert body["message"] == "The total downtime cost is 10000."
+
+
+def test_substituted_report(client, llm):
+    body = run(client, llm, call("generate_summary", {"report_text": "Motor running."}),
+               query="Summarize: Motor stopped.").json()
+    assert body["status"] == "clarification_needed"
+
+
+def test_direct_negative(client, llm):
+    response = run(client, llm, reply('{"status":"invalid_arguments","message":"Negative hours"}'),
+                   query="Downtime -5 hours at 2000")
+    assert response.status_code == 422 and len(llm.calls) == 1
+
+
+def test_plain_response_rechecked(client, llm):
+    body = run(client, llm, reply("Missing rate"),
+               reply('{"status":"clarification_needed","message":"Rate per hour?"}'),
+               query="Downtime for 5 hours").json()
+    assert body["status"] == "clarification_needed" and body["result"] is None
+    assert "tools" not in llm.calls[1][1]

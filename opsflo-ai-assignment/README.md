@@ -13,7 +13,7 @@ Set-ExecutionPolicy -Scope Process RemoteSigned
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env    # then set GROQ_API_KEY in .env
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 Swagger UI: http://127.0.0.1:8000/docs
@@ -53,9 +53,29 @@ Samples are in `samples/` (produced with a mocked model).
 ## Tests
 
 ```powershell
-python -m pytest -v                                # offline, mocked
+python -m pytest -m "not live" -v                                # offline, mocked
 $env:RUN_LIVE_TESTS="1"; python -m pytest -m live -v   # real Groq calls
 ```
 
 See `documentation/` for architecture, assumptions, trade-offs, testing, production
 improvements and interview notes.
+
+### Verify Task 5 edge cases on Groq
+
+Run from the folder containing requirements.txt with your virtual environment active
+and GROQ_API_KEY set in .env. These tests make real Groq calls and use temporary storage.
+
+```powershell
+$env:RUN_LIVE_TESTS = "1"
+python -m pytest tests/test_live_groq.py -k edge_cases -v
+Remove-Item Env:RUN_LIVE_TESTS
+```
+
+| Input | Expected outcome |
+|---|---|
+| Calculate downtime cost for -5 hours at 2000 per hour. | HTTP 422, invalid_tool_arguments |
+| Calculate downtime cost for 5 hours. | HTTP 200, clarification_needed |
+| What is the capital of France? | HTTP 200, no_tool |
+
+If a request still fails, check the terminal for the Groq HTTP status, model and
+provider code. Keep the API key, user reports and raw provider responses private.

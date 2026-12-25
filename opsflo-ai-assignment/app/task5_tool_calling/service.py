@@ -2,6 +2,7 @@
 import json
 import time
 import uuid
+from collections import Counter
 from decimal import Decimal
 
 from pydantic import ValidationError
@@ -11,27 +12,50 @@ from app.core.exceptions import (
     InvalidToolArgumentsError,
     LLMInvalidResponseError,
     UnknownToolError,
+    ToolSelectionRejected,
 )
 from app.core.logging_config import AuditLogger
-from app.task5_tool_calling.numbers import numbers_in
-from app.task5_tool_calling.prompts import FINAL_PROMPT, SYSTEM_PROMPT
+from app.task5_tool_calling.numbers import figures
+from app.task5_tool_calling.prompts import FINAL_PROMPT, SYSTEM_PROMPT, RECOVERY_PROMPT
 from app.task5_tool_calling.registry import REGISTRY, tool_definitions
 from app.task5_tool_calling.schemas import DirectReply, ToolResponse
-from app.task5_tool_calling.tools import as_number
+
 
 # One tool execution per request. The follow-up call uses tool_choice="none",
 # and any further tool request is ignored.
 
 
-def _direct_reply(content: str | None) -> ToolResponse:
-    text = (content or "").strip()
-    if not text:
+def _direct_reply(reply: DirectReply, record: dict) -> ToolResponse:
+    record["model_decision"] = reply.status
+    if reply.status == "invalid_arguments":
+        record["validation_errors"] = [{"field": "query", "issue": "Invalid hours or costs"}]
+        raise InvalidToolArgumentsError("Hours and costs must be nonnegative.")
+    if reply.status == "executable":
+        # A valid operation still requires an actual native tool call.
+        raise LLMInvalidResponseError("Groq did not return a usable tool call.")
+    return ToolResponse(status=reply.status, message=reply.message)
+
+
+def _recover(llm, query: str, record: dict) -> ToolResponse:
+    """One classification attempt without tools. No recovery path executes a function."""
+    record["recovery"] = "classification_only"
+    schema = DirectReply.model_json_schema()
+    for field in schema["properties"].values():
+        field.pop("minLength", None)
+        field.pop("maxLength", None)
+    response = llm.complete(
+        [{"role": "system", "content": RECOVERY_PROMPT}, {"role": "user", "content": query}],
+        response_format={"type": "json_schema", "json_schema": {
+            "name": "maintenance_decision", "strict": True, "schema": schema,
+        }},
+    )
+    if response.tool_calls:
         raise LLMInvalidResponseError()
     try:
-        reply = DirectReply.model_validate_json(text)
-    except ValidationError:
-        return ToolResponse(status="no_tool", message=text[:1000])
-    return ToolResponse(status=reply.status, message=reply.message)
+        decision = DirectReply.model_validate_json(response.content or "")
+    except ValidationError as exc:
+        raise LLMInvalidResponseError() from exc
+    return _direct_reply(decision, record)
 
 
 def _template(name: str, result: dict) -> str:
@@ -42,7 +66,7 @@ def _template(name: str, result: dict) -> str:
     return result["summary"]
 
 
-def _final_message(llm, messages, call, name, arguments, result) -> tuple[str, str]:
+def _final_message(llm, messages, call, name, result) -> tuple[str, str]:
     """Ask the model to phrase the result; fall back if it fails or alters figures."""
     follow_up = [
         {"role": "system", "content": FINAL_PROMPT},
@@ -65,13 +89,8 @@ def _final_message(llm, messages, call, name, arguments, result) -> tuple[str, s
     except AppError:
         return _template(name, result), "template"
 
-    found = numbers_in(text)
-    if name == "generate_summary":
-        valid = found <= numbers_in(result["summary"])
-    else:
-        total = numbers_in(str(result["total_cost"]))
-        valid = total <= found <= total | numbers_in(json.dumps(arguments))
-    return (text, "model") if text and valid else (_template(name, result), "template")
+    expected = _template(name, result)
+    return (text, "model") if text == expected else (expected, "template")
 
 
 def _run(llm, query: str, record: dict) -> ToolResponse:
@@ -79,12 +98,20 @@ def _run(llm, query: str, record: dict) -> ToolResponse:
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": query},
     ]
-    message = llm.complete(messages, tools=tool_definitions(), tool_choice="auto")
+    try:
+        message = llm.complete(messages, tools=tool_definitions(), tool_choice="auto")
+    except ToolSelectionRejected as exc:
+        record.update(provider_code=exc.provider_code, model_decision="selection_rejected")
+        return _recover(llm, query, record)
     calls = message.tool_calls or []
     record["model_decision"] = [c.function.name for c in calls] or "no_tool"
 
     if not calls:
-        return _direct_reply(message.content)
+        try:
+            decision = DirectReply.model_validate_json(message.content or "")
+        except ValidationError:
+            return _recover(llm, query, record)
+        return _direct_reply(decision, record)
     if len(calls) > 1:
         return ToolResponse(
             status="clarification_needed",
@@ -126,22 +153,24 @@ def _run(llm, query: str, record: dict) -> ToolResponse:
     }
     record["arguments"] = arguments
 
-    # Guard against invented numbers: each one must appear in the user's text.
-    given = numbers_in(query)
-    invented = [
-        k for k, v in values.items()
-        if not numbers_in(str(as_number(Decimal(str(v))) if isinstance(v, float) else v)) <= given
-    ]
-    if invented:
-        return ToolResponse(
-            status="clarification_needed",
-            selected_tool=name,
-            message=f"Please state these values as digits: {', '.join(invented)}.",
-        )
+    if tool.needs_llm:
+        report = values["report_text"].strip()
+        if not report or report not in query:
+            return ToolResponse(status="clarification_needed", selected_tool=name,
+                                message="Please provide the exact report text.")
+    else:
+        required = Counter(Decimal(str(value)) for value in values.values())
+        supplied = figures(query)
+        if any(value < 0 for value in supplied):
+            record["validation_errors"] = [{"field": "query", "issue": "Negative value"}]
+            raise InvalidToolArgumentsError("Hours and costs must be nonnegative.")
+        if not required <= supplied:
+            return ToolResponse(status="clarification_needed", selected_tool=name,
+                                message="Please state each required value separately in digits.")
 
     result = tool.function(**values, llm=llm) if tool.needs_llm else tool.function(**values)
     record["result"] = result
-    text, record["message_source"] = _final_message(llm, messages, call, name, arguments, result)
+    text, record["message_source"] = _final_message(llm, messages, call, name, result)
     return ToolResponse(
         status="success", selected_tool=name, arguments=arguments, result=result, message=text
     )

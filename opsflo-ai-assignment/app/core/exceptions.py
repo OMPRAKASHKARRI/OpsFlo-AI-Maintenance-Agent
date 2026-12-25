@@ -79,3 +79,11 @@ def register_exception_handlers(app: FastAPI) -> None:
     def unexpected(_: Request, exc: Exception):
         logger.error("Unhandled error: %s", type(exc).__name__)
         return _error(500, AppError.code, AppError.message)
+
+
+class ToolSelectionRejected(LLMInvalidResponseError):
+    """The provider rejected a request during native tool selection."""
+
+    def __init__(self, provider_code: str):
+        super().__init__()
+        self.provider_code = provider_code

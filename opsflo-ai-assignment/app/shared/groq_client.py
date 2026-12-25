@@ -1,5 +1,6 @@
 """The only module that talks to the Groq SDK."""
 import logging
+import re
 from typing import Any
 
 import groq
@@ -10,6 +11,7 @@ from app.core.exceptions import (
     LLMRateLimitError,
     LLMTimeoutError,
     LLMUnavailableError,
+    ToolSelectionRejected,
 )
 
 logger = logging.getLogger(__name__)
@@ -46,7 +48,18 @@ class GroqClient:
         except groq.RateLimitError as exc:
             raise LLMRateLimitError() from exc
         except groq.BadRequestError as exc:
-            logger.warning("Groq rejected the request or the model output (400).")
+            # Never log raw provider bodies, prompts or failed generations.
+            body = exc.body if isinstance(exc.body, dict) else {}
+            error = body["error"] if isinstance(body.get("error"), dict) else body
+            code = str(error.get("code") or "unspecified")
+            if not re.fullmatch(r"[a-z_]{1,64}", code) or code.startswith("gsk_"):
+                code = "unspecified"
+            logger.warning("Groq HTTP 400 model=%s code=%s", self.model, code)
+            if options.get("tool_choice") == "auto" and code in {
+                "tool_use_failed", "invalid_tool_call", "tool_call_validation_failed",
+                "json_validate_failed", "invalid_request_error", "unspecified",
+            }:
+                raise ToolSelectionRejected(code) from exc
             raise LLMInvalidResponseError() from exc
         except groq.APIError as exc:
             logger.error("Groq API error: %s", type(exc).__name__)

@@ -31,10 +31,10 @@ class ToolRequest(BaseModel):
     query: str = Field(min_length=1, max_length=10_000)
 
 
-class DirectReply(BaseModel):
+class DirectReply(StrictArgs):
     """Model reply when it calls no tool."""
 
-    status: Literal["clarification_needed", "no_tool"]
+    status: Literal["clarification_needed", "no_tool", "invalid_arguments", "executable"]
     message: str = Field(min_length=1, max_length=1000)
 
 

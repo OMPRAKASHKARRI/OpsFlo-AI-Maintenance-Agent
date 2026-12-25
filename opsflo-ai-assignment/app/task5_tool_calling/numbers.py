@@ -1,9 +1,15 @@
-"""Number extraction used to check that model text does not change figures."""
+"""Compare signed figures, retaining the number of occurrences."""
 import re
+from collections import Counter
 from decimal import Decimal
 
 
-def numbers_in(text: str) -> set[Decimal]:
-    # Drop thousands separators (including Indian grouping and thin spaces).
+def figures(text: str) -> Counter[Decimal]:
+    text = text.replace("−", "-")
     text = re.sub(r"(?<=\d)[,\u00a0\u202f](?=\d)", "", text)
-    return {Decimal(n) for n in re.findall(r"\d+(?:\.\d+)?", text)}
+    tokens = re.findall(r"[-+]?\s*(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d{1,4})?", text)
+    return Counter(Decimal("".join(token.split())) for token in tokens)
+
+
+def numbers_in(text: str) -> set[Decimal]:
+    return set(figures(text))
